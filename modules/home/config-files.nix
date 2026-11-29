@@ -3,6 +3,12 @@
 let
   cfg = config.dotfiles;
 
+  # Top-level .config subdirectories gated by optional feature flags.
+  includeTopLevelDir = name:
+    if name == "kitty" then cfg.features.desktop.enable
+    else if name == "powershell" then cfg.features.development.enable
+    else true;
+
   # Recursively map files from this repo's .config tree into xdg.configFile.
   #
   # In immutable mode, sources come from the flake store path.
@@ -25,7 +31,9 @@ let
         type = entries.${name};
         destination = destinationFor name;
       in
-      if type == "regular"
+      if relDir == "" && !includeTopLevelDir name
+      then acc
+      else if type == "regular"
       then acc // { "${destination}".source = sourceFor destination; }
       else if type == "directory"
       then acc // (configFilesFrom destination)

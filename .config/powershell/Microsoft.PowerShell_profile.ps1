@@ -1,4 +1,5 @@
-$ompConfig = Join-Path $HOME ".config/oh-my-posh/themes/lambda.omp.json"
+$xdgConfigHome = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME ".config" }
+$ompConfig = Join-Path $xdgConfigHome "oh-my-posh/themes/lambda.omp.json"
 
 if (Test-Path $ompConfig) {
     oh-my-posh init pwsh --config $ompConfig | Invoke-Expression

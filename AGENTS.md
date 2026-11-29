@@ -2,101 +2,43 @@
 
 ## Purpose
 
-This flake is a reusable preferred Linux user environment. It supports NixOS,
-standalone Home Manager, and generic Linux/WSL on `x86_64-linux` and
-`aarch64-linux`.
+Personal Linux environment flake supporting:
 
-Read `docs/architecture.md` before changing module boundaries. The important
-split is:
+- Standalone Home Manager on WSL (`homeConfigurations.ferndq` and `homeConfigurations.ferndq-dev`).
+- NixOS Home Manager integration (`homeManagerModules.default`, consumed by `TheFurnace/nixos`).
+
+Read `docs/architecture.md` before changing module boundaries. Key rules:
 
 - Nix owns reproducible packages, configuration, and helper scripts.
-- Pi and Codex remain mutable upstream-managed tools behind the explicit
-  `dotfiles-ai` interface.
-- Consumers own user identity, secrets, and host-specific configuration.
-
-Home Manager activation must stay deterministic and offline-capable. Never add
-`curl | sh`, package-manager updates, or other network mutations to activation.
+- Pi and Codex stay outside Nix behind `dotfiles-ai`.
+- Git identity and secrets stay out of this repository (`~/.config/git/local`).
+- Home Manager activation must remain deterministic and offline-capable.
 
 ## Layout
 
 ```text
-flake.nix                    Public outputs and per-system composition
-.flake-modules/
-  home-manager/              Reusable user environment
-  nixos/                     NixOS + Home Manager integration
-  installer.nix              nix run bootstrap app
-  lib.nix                    Public configuration constructors
-  lib/setup-shell.nix        Shared login-shell implementation
-.config/                     Recursively managed XDG configuration assets
-tests/modules/               Fast nmt module tests
-tests/integration/           Fresh-home installer integration runner
-.github/workflows/ci.yml     Fast PR/main validation
-.github/workflows/installer.yml
-                             Path-scoped bootstrap integration validation
-.github/workflows/flake-update.yml
-                             Scheduled lock update and full validation
+flake.nix               Outputs: homeManagerModules.default, homeConfigurations, checks, devShells, formatter
+modules/
+  home/                 Reusable Home Manager module (gated by dotfiles.enable)
+  checks.nix            Pure Nix verification checks run by `nix flake check`
+.config/                Recursively managed XDG configuration assets
+.github/workflows/
+  ci.yml                Runs `nix flake check`
+  flake-update.yml      Scheduled lock update + `nix flake check`
 ```
 
-## Module conventions
+## Conventions
 
-- Keep `flake.nix` as composition glue; implementation belongs in
-  `.flake-modules/`.
-- Gate every Home Manager contribution with `dotfiles.enable`.
-- Put stable packages in `home-manager/packages.nix` or a focused feature
-  module. Do not package fast-moving Pi/Codex binaries in Nix.
-- Add non-Fish configuration below `.config/`; `config-files.nix` discovers it
-  recursively. Express Fish configuration through `programs.fish`.
-- Honor resolved Home Manager paths such as `config.xdg.configHome`; do not
-  hard-code `~/.config`.
-- Keep machine identity and secrets out of this repository.
-- Keep Linux system lists centralized in `flake.nix` and installer output
-  generation. Do not advertise an untested platform.
+- Keep `flake.nix` as composition glue; implementation belongs in `modules/`.
+- Gate every Home Manager contribution with `dotfiles.enable` and preserve the `dotfiles.*` option contract consumed by `TheFurnace/nixos`.
+- Gate feature-specific configs/packages by `dotfiles.features.{desktop,development,aiTools}.enable`.
+- Add non-Fish configuration under `.config/`; `modules/home/config-files.nix` discovers it recursively. Express Fish configuration through `programs.fish`.
+- Honor resolved Home Manager paths (`config.xdg.configHome`, `$XDG_CONFIG_HOME`); do not hard-code `~/.config`.
 
 ## Validation
 
-The standard validation command is:
-
 ```sh
-nix run .#packages.x86_64-linux.tests
+nix flake check
 ```
 
-Use a substring while iterating:
-
-```sh
-nix run .#packages.x86_64-linux.tests -- ai
-nix run .#packages.x86_64-linux.tests -- -l
-```
-
-Add or update an nmt case when changing Home Manager options, package groups,
-generated shell content, or managed files. Register new cases in
-`tests/modules/default.nix`.
-
-Run the installer integration test when changing installer commands, generated
-consumer flakes, login-shell setup, or fresh-machine behavior:
-
-```sh
-nix run .#installer-bootstrap-test
-```
-
-The integration runner scrubs the environment, uses an empty disposable home,
-and gives the installer an unusable inherited PATH. Keep every required source
-and executable in its Nix closure; never weaken TLS or Nix security to make the
-test pass.
-
-For cross-platform output changes, evaluate both supported systems:
-
-```sh
-nix eval .#packages.x86_64-linux --apply builtins.attrNames
-nix eval .#packages.aarch64-linux --apply builtins.attrNames
-nix eval .#apps.x86_64-linux --apply builtins.attrNames
-nix eval .#apps.aarch64-linux --apply builtins.attrNames
-```
-
-## Workflow
-
-1. Present a plan for non-trivial changes.
-2. Keep the reusable core and mutable edge boundary explicit.
-3. Add focused tests while implementing.
-4. Run the complete nmt suite.
-5. Run the installer integration test only when its contract changed.
-6. Review the final diff and commit descriptive, coherent changes.
+Update `modules/checks.nix` whenever changing module options, packages, shell hooks, or managed files so regressions are caught across `wsl`, `laptop-hm`, `mutable`, and `disabled` modes.

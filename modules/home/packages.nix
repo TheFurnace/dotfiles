@@ -4,17 +4,16 @@ let
 in
 {
   config = lib.mkIf cfg.enable {
-    # Keep package installation centralized here; actual config files are
-    # supplied from .config/ below.
+    # Keep standalone package installation centralized here. Tools managed by
+    # dedicated Home Manager program modules (git, gh, neovim, fish, etc.) are
+    # installed by those modules instead of being duplicated here.
     home.packages = with pkgs; [
-      git
       ripgrep
       nix-your-shell
       oh-my-posh
     ] ++ lib.optionals cfg.features.development.enable [
       clang
       powershell
-      gh
       tree-sitter
       roslyn-ls
       python3

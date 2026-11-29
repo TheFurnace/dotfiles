@@ -1,4 +1,3 @@
-{ self }:
 { config, lib, pkgs, ... }:
 let
   cfg = config.dotfiles;
@@ -11,7 +10,7 @@ let
   };
 in
 {
-  config = lib.mkIf cfg.enable {
+  config = lib.mkIf (cfg.enable && cfg.features.development.enable) {
     xdg.dataFile."powershell/Modules/git-completion" = {
       source = "${gitCompletionPwshSrc}/src";
       recursive = true;

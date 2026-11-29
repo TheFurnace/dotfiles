@@ -41,6 +41,12 @@ in
 
     programs.git = {
       enable = true;
+      # Keep per-machine or multi-identity [user] / [includeIf "gitdir:..."]
+      # settings in an untracked local file so emails stay out of this repo and
+      # ~/.gitconfig does not shadow managed credential helpers.
+      includes = [
+        { path = "${config.xdg.configHome}/git/local"; }
+      ];
       settings = {
         alias = {
           adog = "log --all --decorate --oneline --graph";
